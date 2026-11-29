@@ -60,3 +60,35 @@ func(r *RedisCache) Set(ctx context.Context, key string, value any, expiration t
 func(r *RedisCache) Close() error {
 	return r.client.Close()
 }
+
+//Deletes a cache key
+func(r *RedisCache) Delete(ctx context.Context, key string) error {
+	return r.client.Del(ctx, key).Err()
+}
+
+//Invalidate cache key by prefix, since there's a HASH applied 
+func(r *RedisCache) InvalidateProductList(ctx context.Context) error {
+	var cursor uint64
+
+	for {
+		keys, nextCursor, err := r.client.Scan(ctx, cursor, "products:list:*", 100).Result()
+
+		if err != nil {
+			return err
+		}
+
+		if len(keys) > 0 {
+			if err := r.client.Del(ctx, keys...).Err(); err != nil {
+				return err
+			}
+		}
+
+		cursor = nextCursor
+
+		if cursor == 0 {
+			break
+		}
+	}
+
+	return nil
+}

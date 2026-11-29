@@ -32,7 +32,17 @@ func NewProductService(repo *repository.ProductRepository, redisCache *cache.Red
 }
 
 func (s *ProductService) Create(ctx context.Context, product *model.Product) error {
-	return s.repo.Create(ctx, product)
+	err := s.repo.Create(ctx, product)
+
+	if err != nil {
+		return err
+	}
+
+	if err := s.InvalidateProductListCache(ctx); err != nil {
+		slog.WarnContext(ctx, "Failed to invalidate product list cache after create", "error", err)
+	}
+
+	return nil
 }
 
 //Passes method result to repository / product_repository.go
@@ -74,13 +84,36 @@ func (s *ProductService) GetAll(ctx context.Context, filter model.ProductFilter)
 func (s *ProductService) GetByID(ctx context.Context, id int64) (*model.Product, error) {
 	return s.repo.GetByID(ctx, id)
 }
+
 //Passes method result to repository / product_repository.go
 func (s *ProductService) Update(ctx context.Context, product *model.Product) error {
-	return s.repo.Update(ctx, product)
+	err :=  s.repo.Update(ctx, product)
+
+	if err != nil {
+		return err
+	}
+
+	if err := s.InvalidateProductListCache(ctx); err != nil {
+		slog.WarnContext(ctx, "Failed to invalidate product list cache after update", "error", err)
+	}
+
+	return nil
 }
+
+
 //Passes method result to repository / product_repository.go
 func (s *ProductService) Delete(ctx context.Context, id int64) error {
-	return s.repo.Delete(ctx, id)
+	err := s.repo.Delete(ctx, id)
+
+	if err != nil {
+		return err
+	}
+
+	if err := s.InvalidateProductListCache(ctx); err != nil {
+		slog.WarnContext(ctx, "Failed to invalidate product list cache after delete", "error", err)
+	}
+
+	return nil
 }
 
 //helper function to create cache key
@@ -111,4 +144,9 @@ func productListCacheKey(filter model.ProductFilter) string {
 	hash := sha256.Sum256(data)
 
 	return "products:list:" + hex.EncodeToString(hash[:])
+}
+
+//Invalidate product list cache
+func (s *ProductService) InvalidateProductListCache(ctx context.Context) error {
+	return s.cache.InvalidateProductList(ctx)
 }
