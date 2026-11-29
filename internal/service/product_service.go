@@ -22,8 +22,8 @@ func (s *ProductService) Create(ctx context.Context, product *model.Product) err
 }
 
 //Passes method result to repository / product_repository.go
-func (s *ProductService) GetAll(ctx context.Context) ([]model.Product, error) {
-	return s.repo.GetAll(ctx)
+func (s *ProductService) GetAll(ctx context.Context, filter model.ProductFilter) ([]model.Product, int64,  error) {
+	return s.repo.GetAll(ctx, filter)
 }
 //Passes method result to repository / product_repository.go
 func (s *ProductService) GetByID(ctx context.Context, id int64) (*model.Product, error) {

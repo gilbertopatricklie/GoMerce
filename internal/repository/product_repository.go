@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"gomerce/internal/model"
 
@@ -85,46 +86,113 @@ func (r *ProductRepository) GetByID(ctx context.Context, id int64) (*model.Produ
 }
 
 //This method is to get all products
-func (r *ProductRepository) GetAll(ctx context.Context) ([]model.Product, error) {
-	query := `SELECT id, name, description, price, stock, is_active, created_at, updated_at
-			  FROM products ORDER BY id ASC`
+func (r *ProductRepository) GetAll(ctx context.Context, filter model.ProductFilter) ([]model.Product, int64, error) {
+    sortColumns := map[string]string{
+        "id":         "id",
+        "name":       "name",
+        "price":      "price",
+        "created_at": "created_at",
+        "updated_at": "updated_at",
+    }
 
-	rows, err := r.db.Query(ctx, query)
+    sortColumn, exists := sortColumns[filter.SortBy]
+    if !exists {
+        sortColumn = "id"
+    }
 
-	if err != nil {
-		return nil, fmt.Errorf("get all products: %w", err)
-	}
-	defer rows.Close()
+    sortOrder := strings.ToUpper(filter.SortOrder)
+    if sortOrder != "ASC" && sortOrder != "DESC" {
+        sortOrder = "ASC"
+    }
 
-	products := make([]model.Product, 0)
+    searchPattern := "%" + filter.Search + "%"
 
-	for rows.Next() {
-		var product model.Product
+    countQuery := `
+        SELECT COUNT(*)
+        FROM products
+        WHERE ($1 = '' OR name ILIKE $2)
+        AND ($3::boolean IS NULL OR is_active = $3)
+    `
 
-		err := rows.Scan(
-			&product.ID,
-			&product.Name,
-			&product.Description,
-			&product.Price,
-			&product.Stock,
-			&product.IsActive,
-			&product.CreatedAt,
-			&product.UpdatedAt,
-		)
+    var total int64
 
-		if err != nil {
-			return nil, fmt.Errorf("scan product: %w", err)
-		}
+    err := r.db.QueryRow(
+        ctx,
+        countQuery,
+        filter.Search,
+        searchPattern,
+        filter.IsActive,
+    ).Scan(&total)
 
-		products = append(products, product)
-	}
+    if err != nil {
+        return nil, 0, fmt.Errorf("count products: %w", err)
+    }
 
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate products: %w", err)
-	}
+    offset := (filter.Page - 1) * filter.PerPage
 
-	return products, nil
+    query := fmt.Sprintf(`
+        SELECT
+            id,
+            name,
+            description,
+            price,
+            stock,
+            is_active,
+            created_at,
+            updated_at
+        FROM products
+        WHERE ($1 = '' OR name ILIKE $2)
+        AND ($3::boolean IS NULL OR is_active = $3)
+        ORDER BY %s %s
+        LIMIT $4 OFFSET $5
+    `, sortColumn, sortOrder)
+
+    rows, err := r.db.Query(
+        ctx,
+        query,
+        filter.Search,
+        searchPattern,
+        filter.IsActive,
+        filter.PerPage,
+        offset,
+    )
+
+    if err != nil {
+        return nil, 0, fmt.Errorf("get products: %w", err)
+    }
+
+    defer rows.Close()
+
+    products := make([]model.Product, 0)
+
+    for rows.Next() {
+        var product model.Product
+
+        err := rows.Scan(
+            &product.ID,
+            &product.Name,
+            &product.Description,
+            &product.Price,
+            &product.Stock,
+            &product.IsActive,
+            &product.CreatedAt,
+            &product.UpdatedAt,
+        )
+
+        if err != nil {
+            return nil, 0, fmt.Errorf("scan product: %w", err)
+        }
+
+        products = append(products, product)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, 0, fmt.Errorf("iterate products: %w", err)
+    }
+
+    return products, total, nil
 }
+
 
 //This method update a product detail
 func (r *ProductRepository) Update(ctx context.Context, product *model.Product) error {

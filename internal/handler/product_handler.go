@@ -128,17 +128,90 @@ func validationDetails(request any, validationErrors validator.ValidationErrors)
 	return details
 }
 
+//This method is to get all products with pagination, filter and sorting
 func (h *ProductHandler) GetAll(c *gin.Context) {
-	products, err := h.service.GetAll(c.Request.Context())
+    page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
+    if err != nil || page < 1 {
+        response.Fail(c, 400, "INVALID_PAGE", "Page not valid", nil)
+        return
+    }
 
-	if err != nil {
-		response.Fail(c, 500, "INTENAL_SERVER_ERROR", "Failed To Retrieve Products", nil)
-		
-		return
-	}
+    perPage, err := strconv.Atoi(c.DefaultQuery("per_page", "10"))
+    if err != nil || perPage < 1 || perPage > 100 {
+        response.Fail(c, 400, "Invalid PER_PAGE", "Total product per page must be in range 1-100", nil)
+        return
+    }
 
-	response.Success(c, 200, products)
+    search := strings.TrimSpace(c.Query("search"))
+
+    sortBy := c.DefaultQuery("sort_by", "id")
+    allowedSortBy := map[string]bool{
+        "id":         true,
+        "name":       true,
+        "price":      true,
+        "created_at": true,
+        "updated_at": true,
+    }
+
+    if !allowedSortBy[sortBy] {
+        response.Fail(c, 400, "Invalid SORT_BY", "Sort by column is invalid", nil)
+        return
+    }
+
+    sortOrder := strings.ToLower(c.DefaultQuery("sort_order", "asc"))
+    if sortOrder != "asc" && sortOrder != "desc" {
+        response.Fail(c, 400, "Invalid SORT_ORDER", "Sort order is either asc or desc", nil)
+        return
+    }
+
+    var isActive *bool
+
+    if value, exists := c.GetQuery("is_active"); exists {
+        parsed, err := strconv.ParseBool(value)
+        if err != nil {
+            response.Fail(c, 400, "Invalid IS_ACTIVE", "Boolean value not valid", nil)
+            return
+        }
+
+        isActive = &parsed
+    }
+
+    filter := model.ProductFilter{
+        Page:      page,
+        PerPage:   perPage,
+        Search:    search,
+        SortBy:    sortBy,
+        SortOrder: sortOrder,
+        IsActive:  isActive,
+    }
+
+    products, total, err := h.service.GetAll(
+        c.Request.Context(),
+        filter,
+    )
+
+    if err != nil {
+        response.Fail(c, 500, "GET_PRODUCTS_FAILED", "Failed to fetch products", nil)
+        return
+    }
+
+    totalPages := int64(0)
+
+    if total > 0 {
+        totalPages = (total + int64(perPage) - 1) / int64(perPage)
+    }
+
+    response.Success(c, 200, gin.H{
+        "items": products,
+        "pagination": gin.H{
+            "page":        page,
+            "per_page":    perPage,
+            "total_items": total,
+            "total_pages": totalPages,
+        },
+    })
 }
+
 
 func (h *ProductHandler) GetByID(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
