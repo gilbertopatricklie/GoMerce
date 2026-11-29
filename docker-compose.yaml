@@ -9,6 +9,16 @@ services:
     volumes:
       - gomerce_data:/var/lib/postgresql/data
 
+  redis:
+    image: redis:7-alpine
+    container_name: gomerce-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+
 
 volumes:
   gomerce_data:
+  redis_data:

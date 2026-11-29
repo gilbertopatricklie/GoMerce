@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"gomerce/internal/cache"
 	"gomerce/internal/config"
 	"gomerce/internal/database"
 	"gomerce/internal/logger"
@@ -53,6 +54,14 @@ func run() error {
         return fmt.Errorf("initialize token manager: %w", err)
     }
 
+    redisCache, err := cache.NewRedisCache(cfg.RedisURL)
+
+    if err != nil {
+        return fmt.Errorf("failed to initialize redis: %w", err)
+    }
+
+    defer redisCache.Close()
+
     //New() method from internal/logger/logger.go
     appLogger := logger.New(cfg.LogLevel)
 
@@ -67,7 +76,7 @@ func run() error {
     appLogger.Info("PostgreSQL connection established")
 
     productRepo := repository.NewProductRepository(dbPool)
-    productService := service.NewProductService(productRepo)
+    productService := service.NewProductService(productRepo, redisCache)
 
     categoryRepo := repository.NewCategoryRepository(dbPool)
     categoryService := service.NewCategoryService(categoryRepo)

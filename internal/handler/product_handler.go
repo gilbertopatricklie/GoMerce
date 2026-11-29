@@ -130,20 +130,22 @@ func validationDetails(request any, validationErrors validator.ValidationErrors)
 
 //This method is to get all products with pagination, filter and sorting
 func (h *ProductHandler) GetAll(c *gin.Context) {
+	//If user didnt submit pagination/filtering/sorting, default page is 1, so first page will always be shown
     page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
     if err != nil || page < 1 {
         response.Fail(c, 400, "INVALID_PAGE", "Page not valid", nil)
         return
     }
 
+	//If user didnt submit pagination/filtering/sorting, prodcut per page default is 10. so 10 product is fetched and shown
     perPage, err := strconv.Atoi(c.DefaultQuery("per_page", "10"))
     if err != nil || perPage < 1 || perPage > 100 {
-        response.Fail(c, 400, "Invalid PER_PAGE", "Total product per page must be in range 1-100", nil)
+        response.Fail(c, 400, "INVALID PER_PAGE", "Total product per page must be in range 1-100", nil)
         return
     }
 
     search := strings.TrimSpace(c.Query("search"))
-
+	//If user didnt submit pagination/filtering/sorting, default sort column is id
     sortBy := c.DefaultQuery("sort_by", "id")
     allowedSortBy := map[string]bool{
         "id":         true,
@@ -154,13 +156,13 @@ func (h *ProductHandler) GetAll(c *gin.Context) {
     }
 
     if !allowedSortBy[sortBy] {
-        response.Fail(c, 400, "Invalid SORT_BY", "Sort by column is invalid", nil)
+        response.Fail(c, 400, "INVALID SORT_BY", "Sort by column is invalid", nil)
         return
     }
-
+	//If user didnt submit pagination/filtering/sorting, default sorting value is asc/ascending (lowest to highest)
     sortOrder := strings.ToLower(c.DefaultQuery("sort_order", "asc"))
     if sortOrder != "asc" && sortOrder != "desc" {
-        response.Fail(c, 400, "Invalid SORT_ORDER", "Sort order is either asc or desc", nil)
+        response.Fail(c, 400, "INVALID SORT_ORDER", "Sort order is either asc or desc", nil)
         return
     }
 
@@ -169,7 +171,7 @@ func (h *ProductHandler) GetAll(c *gin.Context) {
     if value, exists := c.GetQuery("is_active"); exists {
         parsed, err := strconv.ParseBool(value)
         if err != nil {
-            response.Fail(c, 400, "Invalid IS_ACTIVE", "Boolean value not valid", nil)
+            response.Fail(c, 400, "INVALID IS_ACTIVE", "Boolean value not valid", nil)
             return
         }
 

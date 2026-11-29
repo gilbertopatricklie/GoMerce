@@ -17,6 +17,7 @@ type Config struct {
     JWTAccessSecret string
     JWTAccessTTL    time.Duration
     JWTRefreshTTL   time.Duration
+    RedisURL        string
 }
 //This load function purpose is to load all configuration needed by the backend service
 func Load() (*Config, error) {
@@ -65,14 +66,17 @@ func Load() (*Config, error) {
         AppPort:  port,
         LogLevel: logLevel,
         DatabaseURL: databaseURL,
+        //didnt use getEnv helper function because its bad to hardcode fallback value
         JWTAccessSecret: os.Getenv("JWT_ACCESS_SECRET"),
         JWTAccessTTL: jwtTTL,
         JWTRefreshTTL: refreshTTL,
+        //didnt use getEnv helper function because its bad to hardcode fallback value
+        RedisURL: os.Getenv("REDIS_URL"),
     }
 
     return cfg, nil
 }
-//This function is to get env, if there's none return default value
+//This function is to get env, if there's none return hardcoded value
 func getEnv(key, fallback string) string {
 	value := os.Getenv(key)
 
