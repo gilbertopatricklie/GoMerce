@@ -52,10 +52,6 @@ func (s *PaymentService) MarkAsSuccess(ctx context.Context, orderID int64) error
 
 
 func (s *PaymentService) ProcessWebhook(ctx context.Context, event *model.PaymentWebhookRequest) error {
-	if err := validateWebhookEvent(event); err != nil {
-		return err
-	}
-
 	return database.WithTransaction(
 		ctx,
 		s.pool,
@@ -64,8 +60,11 @@ func (s *PaymentService) ProcessWebhook(ctx context.Context, event *model.Paymen
 			paymentRepo := repository.NewPaymentRepository(tx)
 			orderRepo := repository.NewOrderRepository(tx)
 
+			if err := validateWebhookEvent(event); err != nil {
+				return err
+			}
 
-			created, err := webhookRepo.Create(ctx, event)
+			created, err := webhookRepo.Create(ctx, *event)
 			if err != nil {
 				return err
 			}
