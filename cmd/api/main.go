@@ -90,6 +90,8 @@ func run() error {
     // stockReservationRepo := repository.NewStockReservationRepository(dbPool)
     // stockReservationService := service.NewStockReservationService(stockReservationRepo)
 
+    // paymentService := service.NewPaymentService(dbPool)
+
     //SetupRouter func from internal/router/router.go
      //SetupRouter() returns an engine, so we could use engine method i.e Run()
     app := router.SetupRouter(appLogger, productService, categoryService, userService, tokenManager, cfg.JWTRefreshTTL)
