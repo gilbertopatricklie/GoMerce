@@ -23,6 +23,7 @@ import (
 	"github.com/joho/godotenv"
 )
 
+//Program entrypoint
 func main() {
     if err := run(); err != nil {
         slog.Error("Application stopped with error",
@@ -33,6 +34,7 @@ func main() {
     }
 }
 
+//Everything needed for the app to run/get initialized? and just to make main() more concise
 func run() error {
     if err := godotenv.Load(); err != nil {
         if !errors.Is(err, os.ErrNotExist) {
@@ -84,6 +86,9 @@ func run() error {
     userRepo := repository.NewUserRepository(dbPool)
     refreshRepo := repository.NewRefreshTokenRepository(dbPool)
     userService := service.NewUserService(userRepo, refreshRepo)
+
+    // stockReservationRepo := repository.NewStockReservationRepository(dbPool)
+    // stockReservationService := service.NewStockReservationService(stockReservationRepo)
 
     //SetupRouter func from internal/router/router.go
      //SetupRouter() returns an engine, so we could use engine method i.e Run()

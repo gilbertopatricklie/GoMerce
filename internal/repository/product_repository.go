@@ -62,7 +62,7 @@ func (r *ProductRepository) Create(ctx context.Context, product *model.Product) 
 
 //This method is to get product by id
 func (r *ProductRepository) GetByID(ctx context.Context, id int64) (*model.Product, error) {
-	query := `SELECT id, name, description, price, stock, is_active, created_at, updated_at
+	query := `SELECT id, name, description, price, stock, is_active, created_at, updated_at, reserved_stock
 			  FROM products WHERE id = $1`
 
 	var product model.Product
@@ -76,6 +76,7 @@ func (r *ProductRepository) GetByID(ctx context.Context, id int64) (*model.Produ
 		&product.IsActive,
 		&product.CreatedAt,
 		&product.UpdatedAt,
+		&product.ReservedStock,
 	)
 
 	if err != nil {
@@ -139,7 +140,8 @@ func (r *ProductRepository) GetAll(ctx context.Context, filter model.ProductFilt
             stock,
             is_active,
             created_at,
-            updated_at
+            updated_at,
+			reserved_stock
         FROM products
         WHERE ($1 = '' OR name ILIKE $2)
         AND ($3::boolean IS NULL OR is_active = $3)
@@ -177,6 +179,7 @@ func (r *ProductRepository) GetAll(ctx context.Context, filter model.ProductFilt
             &product.IsActive,
             &product.CreatedAt,
             &product.UpdatedAt,
+			&product.ReservedStock,
         )
 
         if err != nil {
