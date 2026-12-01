@@ -23,6 +23,8 @@ func SetupRouter(logger *slog.Logger, productService *service.ProductService,
 	router.HandleMethodNotAllowed = true
 
 	router.Use(gin.Recovery())
+	//Rate limiter
+	router.Use(middleware.NewRateLimiter(10, 20))
 	//Custom middleware from internal/middleware/request_id.go
 	router.Use(middleware.RequestID())
 	//custom middleware from internal/middleware/access_log.go
