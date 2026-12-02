@@ -16,7 +16,8 @@ import (
 //This function returns engine so later wherever this func is imported, using engine method is possible
 func SetupRouter(logger *slog.Logger, productService *service.ProductService,
 				 categoryService *service.CategoryService, userService *service.UserService,
-				 tokenManager *security.TokenManager, refreshTTL time.Duration) *gin.Engine {
+				 tokenManager *security.TokenManager, loginAttemptService *service.LoginAttemptService,
+				 refreshTTL time.Duration) *gin.Engine {
 
 	router := gin.New()
 
@@ -43,7 +44,7 @@ func SetupRouter(logger *slog.Logger, productService *service.ProductService,
 	healthHandler := handler.NewHealthHandler()
 	productHandler := handler.NewProductHandler(productService)
 	categoryHandler := handler.NewCategoryHandler(categoryService)
-	authHandler := handler.NewAuthHandler(userService, tokenManager, refreshTTL)
+	authHandler := handler.NewAuthHandler(userService, tokenManager,loginAttemptService, refreshTTL)
 
 	//Health Endpoint
 	router.GET("/health", healthHandler.Check)

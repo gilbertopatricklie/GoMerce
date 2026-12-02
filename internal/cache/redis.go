@@ -92,3 +92,33 @@ func(r *RedisCache) InvalidateProductList(ctx context.Context) error {
 
 	return nil
 }
+
+// Check whether a key exists
+func (r *RedisCache) Exists(ctx context.Context, key string) (bool, error) {
+    count, err := r.client.Exists(ctx, key).Result()
+    if err != nil {
+        return false, err
+    }
+
+    return count > 0, nil
+}
+
+// Increment a key atomically
+func (r *RedisCache) Increment(ctx context.Context, key string) (int64, error) {
+    return r.client.Incr(ctx, key).Result()
+}
+
+// Set key expiration
+func (r *RedisCache) Expire(ctx context.Context, key string, expiration time.Duration,) error {
+    return r.client.Expire(ctx, key, expiration).Err()
+}
+
+// Store plain string with expiration
+func (r *RedisCache) SetString(ctx context.Context, key string, value string, expiration time.Duration) error {
+    return r.client.Set(ctx, key, value, expiration).Err()
+}
+
+// Delete multiple keys
+func (r *RedisCache) DeleteMany(ctx context.Context, keys ...string) error {
+    return r.client.Del(ctx, keys...).Err()
+}

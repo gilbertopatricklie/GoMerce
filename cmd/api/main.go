@@ -92,9 +92,12 @@ func run() error {
 
     // paymentService := service.NewPaymentService(dbPool)
 
+    loginAttemptService := service.NewLoginAttemptService(redisCache)
+
     //SetupRouter func from internal/router/router.go
      //SetupRouter() returns an engine, so we could use engine method i.e Run()
-    app := router.SetupRouter(appLogger, productService, categoryService, userService, tokenManager, cfg.JWTRefreshTTL)
+    app := router.SetupRouter(appLogger, productService, categoryService, userService,
+                              tokenManager,loginAttemptService, cfg.JWTRefreshTTL)
 
     // Configure HTTP server.
     server := &http.Server{

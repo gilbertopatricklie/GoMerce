@@ -16,16 +16,20 @@ import (
 )
 
 type AuthHandler struct {
-	service *service.UserService
-	tokenManager *security.TokenManager
-	refreshTTL time.Duration
+	service 			*service.UserService
+	tokenManager 		*security.TokenManager
+	refreshTTL 			time.Duration
+	loginAttemptService *service.LoginAttemptService
 }
 
-func NewAuthHandler(userService *service.UserService, tokenManager *security.TokenManager, refreshTTL time.Duration) *AuthHandler {
+func NewAuthHandler(userService *service.UserService, tokenManager *security.TokenManager,
+				    loginAttemptService *service.LoginAttemptService, refreshTTL time.Duration) *AuthHandler {
+
 	return &AuthHandler{
 		service: userService,
 		tokenManager: tokenManager,
 		refreshTTL: refreshTTL,
+		loginAttemptService: loginAttemptService,
 	}
 }
 
@@ -98,62 +102,113 @@ func (h *AuthHandler) SignUp(c *gin.Context) {
 
 //Method to sign in
 func (h *AuthHandler) SignIn(c *gin.Context) {
-	var req SignInRequest
+    var req SignInRequest
 
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Fail(c, 400, "VALIDATION_ERROR", "Invalid request body", nil)
-		return
-	}
+    if err := c.ShouldBindJSON(&req); err != nil {
+        response.Fail(c, 400, "VALIDATION_ERROR", "Invalid request body", nil)
+        return
+    }
 
-	if !validEmail(req.Email) {
-		response.Fail(c, 400, "INVALID_EMAIL", "Invalid email address", nil)
-		return
-	}
+    if !validEmail(req.Email) {
+        response.Fail(c, 400, "INVALID_EMAIL", "Invalid email address", nil)
+        return
+    }
 
-	user, err := h.service.SignIn(
-		c.Request.Context(),
-		req.Email,
-		req.Password,
-	)
+    ctx := c.Request.Context()
 
-	if err != nil {
-		if errors.Is(err, service.ErrInvalidCredentials) {
-			response.Fail(c, 401, "INVALID_CREDENTIALS", "Invalid email or password", nil)
-			return
-		}
+    locked, err := h.loginAttemptService.IsLocked(ctx, req.Email)
+    if err != nil {
+        response.Fail(c, 503, "AUTH_SERVICE_UNAVAILABLE", "Authentication service temporarily unavailable", nil)
+        return
+    }
 
-		if errors.Is(err, service.ErrAccountInactive) {
-			response.Fail(c, 403, "ACCOUNT_INACTIVE", "Account is inactive", nil)
-			return
-		}
+    if locked {
+        response.Fail(c, 429, "ACCOUNT_TEMPORARILY_LOCKED", "Too many failed login attempts. Please try again later.", nil)
+        return
+    }
 
-		response.Fail(c, 500, "INTERNAL_SERVER_ERROR", "Failed to sign in", nil)
-		return
-	}
+    user, err := h.service.SignIn(
+        ctx,
+        req.Email,
+        req.Password,
+    )
 
-	accessToken, expiresAt, err := h.tokenManager.GenerateAccessToken(user.ID,user.Role)
+    if err != nil {
+        if errors.Is(err, service.ErrInvalidCredentials) {
 
-	if err != nil {
-		response.Fail(c, 500, "INTERNAL_ERROR", "Failed to generate access token", nil)
-		return
-	}
+            if recordErr := h.loginAttemptService.RecordFailure(
+                ctx,
+                req.Email,
+            ); recordErr != nil {
+                response.Fail(c, 503, "AUTH_SERVICE_UNAVAILABLE", "Authentication service temporarily unavailable", nil)
+                return
+            }
 
-	refreshToken, err := h.service.CreateRefreshToken(c.Request.Context(), user.ID, h.refreshTTL,)
-	if err != nil {
-		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to generate refresh token", nil)
-		return
-	}
+            locked, lockErr := h.loginAttemptService.IsLocked(
+                ctx,
+                req.Email,
+            )
 
-	result := SignInResponse{
-		AccessToken: accessToken,
-		RefreshToken: refreshToken,
-		TokenType:   "Bearer",
-		ExpiresIn:   int64(time.Until(expiresAt).Seconds()),
-		User:        user,
-	}
+            if lockErr != nil {
+                response.Fail(c, 503, "AUTH_SERVICE_UNAVAILABLE", "Authentication service temporarily unavailable", nil)
+                return
+            }
 
-	response.Success(c, 200, result)
+            if locked {
+                response.Fail(c, 429, "ACCOUNT_TEMPORARILY_LOCKED", "Too many failed login attempts. Please try again later.", nil)
+                return
+            }
+
+            response.Fail(c, 401, "INVALID_CREDENTIALS", "Invalid email or password", nil)
+            return
+        }
+
+        if errors.Is(err, service.ErrAccountInactive) {
+            response.Fail(c, 403, "ACCOUNT_INACTIVE", "Account is inactive", nil)
+            return
+        }
+
+        response.Fail(c, 500, "INTERNAL_SERVER_ERROR", "Failed to sign in", nil)
+        return
+    }
+
+    if err := h.loginAttemptService.Reset(ctx, req.Email); err != nil {
+        response.Fail(c, 503, "AUTH_SERVICE_UNAVAILABLE", "Authentication service temporarily unavailable", nil)
+        return
+    }
+
+    accessToken, expiresAt, err := h.tokenManager.GenerateAccessToken(
+        user.ID,
+        user.Role,
+    )
+
+    if err != nil {
+        response.Fail(c, 500, "INTERNAL_ERROR", "Failed to generate access token", nil)
+        return
+    }
+
+    refreshToken, err := h.service.CreateRefreshToken(
+        ctx,
+        user.ID,
+        h.refreshTTL,
+    )
+
+    if err != nil {
+        response.Fail(c, 500, "INTERNAL_ERROR", "Failed to generate refresh token", nil)
+        return
+    }
+
+    result := SignInResponse{
+        AccessToken:  accessToken,
+        RefreshToken: refreshToken,
+        TokenType:    "Bearer",
+        ExpiresIn:    int64(time.Until(expiresAt).Seconds()),
+        User:         user,
+    }
+
+    response.Success(c, 200, result)
 }
+
 
 
 func (h *AuthHandler) Refresh(c *gin.Context) {
