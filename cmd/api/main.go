@@ -97,13 +97,16 @@ func run() error {
     //SetupRouter func from internal/router/router.go
      //SetupRouter() returns an engine, so we could use engine method i.e Run()
     app := router.SetupRouter(appLogger, productService, categoryService, userService,
-                              tokenManager,loginAttemptService, cfg.JWTRefreshTTL)
+                              tokenManager,loginAttemptService, cfg.RequestTimeout, cfg.JWTRefreshTTL)
 
     // Configure HTTP server.
     server := &http.Server{
         Addr:              ":" + cfg.AppPort,
         Handler:           app,
         ReadHeaderTimeout: 5 * time.Second,
+        ReadTimeout: 10 * time.Second,
+        WriteTimeout: cfg.RequestTimeout,
+        IdleTimeout: 60 * time.Second,
     }
 
     // Start server in a separate goroutine.

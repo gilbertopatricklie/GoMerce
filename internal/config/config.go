@@ -18,6 +18,7 @@ type Config struct {
     JWTAccessTTL    time.Duration
     JWTRefreshTTL   time.Duration
     RedisURL        string
+    RequestTimeout  time.Duration
 }
 //This load function purpose is to load all configuration needed by the backend service
 func Load() (*Config, error) {
@@ -54,6 +55,17 @@ func Load() (*Config, error) {
         return nil, fmt.Errorf("JWT_REFRESH_TTL must be positive")
     }
 
+    requestTimeout, err := time.ParseDuration(
+        getEnv("REQUEST_TIMEOUT", "15s"),
+    )
+    if err != nil {
+        return nil, fmt.Errorf("invalid REQUEST_TIMEOUT: %w", err)
+    }
+
+    if requestTimeout <= 0 {
+        return nil, fmt.Errorf("REQUEST_TIMEOUT must be positive")
+    }
+
     //To get DATABASE_URL from env file
     databaseURL := getEnv("DATABASE_URL", "")
 
@@ -72,6 +84,7 @@ func Load() (*Config, error) {
         JWTRefreshTTL: refreshTTL,
         //didnt use getEnv helper function because its bad to hardcode fallback value
         RedisURL: os.Getenv("REDIS_URL"),
+        RequestTimeout: requestTimeout,
     }
 
     return cfg, nil

@@ -2,6 +2,7 @@ package router
 
 import (
 	"log/slog"
+	// "net/http"
 	"time"
 
 	"gomerce/internal/handler"
@@ -17,7 +18,7 @@ import (
 func SetupRouter(logger *slog.Logger, productService *service.ProductService,
 				 categoryService *service.CategoryService, userService *service.UserService,
 				 tokenManager *security.TokenManager, loginAttemptService *service.LoginAttemptService,
-				 refreshTTL time.Duration) *gin.Engine {
+				 requestTimeout time.Duration, refreshTTL time.Duration) *gin.Engine {
 
 	router := gin.New()
 
@@ -26,6 +27,8 @@ func SetupRouter(logger *slog.Logger, productService *service.ProductService,
 	router.Use(gin.Recovery())
 	//Rate limiter
 	router.Use(middleware.NewRateLimiter(10, 20))
+	//Request Timeout
+	router.Use(middleware.RequestTimeout(requestTimeout))
 	//Custom middleware from internal/middleware/request_id.go
 	router.Use(middleware.RequestID())
 	//custom middleware from internal/middleware/access_log.go
@@ -69,6 +72,20 @@ func SetupRouter(logger *slog.Logger, productService *service.ProductService,
 	router.POST("/auth/signup", authHandler.SignUp)
 	router.POST("/auth/signin", authHandler.SignIn)
 	router.POST("/auth/refresh", authHandler.Refresh)
+
+
+	//ROUTES TO TEST REQUEST TIME OUT. Use this command at the terminal to test: curl.exe -i http://localhost:8080/test-timeout
+// 	router.GET("/test-timeout", func(c *gin.Context) {
+//     select {
+//     case <-time.After(20 * time.Second):
+//         c.JSON(http.StatusOK, gin.H{
+//             "message": "Request completed",
+//         })
+
+//     case <-c.Request.Context().Done():
+//         return
+//     }
+// })
 
 	return router
 }
