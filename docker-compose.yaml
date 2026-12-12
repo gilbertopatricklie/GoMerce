@@ -1,4 +1,20 @@
 services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gomerce-api
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql://gomerce:development_password@postgres:5432/gomerce_db?sslmode=disable
+      - REDIS_URL=redis://redis:6379/0
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+      - redis
+
   postgres:
     image: postgres:16
     container_name: gomerce-postgres

@@ -20,7 +20,11 @@ WORKDIR /app
 
 RUN apk add --no-cache ca-certificates tzdata
 
-COPY --from=builder /out/gomerce ./gomerce
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+COPY --from=builder --chown=appuser:appgroup /out/gomerce ./gomerce
+
+USER appuser:appgroup
 
 EXPOSE 8080
 
