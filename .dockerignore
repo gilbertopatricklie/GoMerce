@@ -1,0 +1,9 @@
+*.env
+.env.*
+!*.example
+*.yaml
+*.yml
+
+bin/
+tmp/
+Dockerfile

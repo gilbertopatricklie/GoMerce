@@ -1,4 +1,4 @@
-FROM golang:1.27.4
+FROM golang:1.27.4 AS builder
 
 WORKDIR /app
 
@@ -10,7 +10,17 @@ RUN go mod download
 
 COPY . /app
 
-RUN go build -o gomerce .
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/gomerce ./cmd/api
+
+#MULTISTAGE STARTS HEREE
+
+FROM alpine:3.20
+
+WORKDIR /app
+
+RUN apk add --no-cache ca-certificates tzdata
+
+COPY --from=builder /out/gomerce ./gomerce
 
 EXPOSE 8080
 
